@@ -34,7 +34,7 @@ export default [
   },
   // Serverless function and Vite config run in Node, not in the browser.
   {
-    files: ['api/**/*.js', 'vite.config.js', '*.config.js'],
+    files: ['api/**/*.js', 'test/**/*.js', 'vite.config.js', '*.config.js'],
     languageOptions: { globals: globals.node },
   },
 ]

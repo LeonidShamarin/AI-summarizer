@@ -65,6 +65,47 @@ const SYSTEM_PROMPT =
   "language the article is written in. No preamble, no bullet points, no " +
   "markdown — just the summary text.";
 
+const HOUR_MS = 3_600_000;
+const DAY_MS = 24 * HOUR_MS;
+const MAX_ADDRESSES = 2000;
+
+/**
+ * Ліміт на адресу за годину і загальний за добу: сторінка публічна, а ключі
+ * особисті. Лічильник у пам'яті процесу, а копій функції на Vercel буває кілька,
+ * тож це захист від зловживання, а не точна квота.
+ * Повертає null, якщо можна (і зараховує спробу), інакше "hour" або "day".
+ */
+export function createLimiter({ perHour, perDay, now = Date.now }) {
+  const byAddress = new Map();
+  let all = [];
+  return (address) => {
+    const t = now();
+    all = all.filter((x) => t - x < DAY_MS);
+    if (all.length >= perDay) return "day";
+    const mine = (byAddress.get(address) ?? []).filter((x) => t - x < HOUR_MS);
+    if (mine.length >= perHour) return "hour";
+    mine.push(t);
+    all.push(t);
+    // delete + set переносить адресу в кінець: найдавніші випадають першими.
+    byAddress.delete(address);
+    byAddress.set(address, mine);
+    if (byAddress.size > MAX_ADDRESSES) byAddress.delete(byAddress.keys().next().value);
+    return null;
+  };
+}
+
+const positive = (raw, fallback) => (Number(raw) > 0 ? Number(raw) : fallback);
+
+const limit = createLimiter({
+  perHour: positive(process.env.SUMMARIES_PER_HOUR, 10),
+  perDay: positive(process.env.SUMMARIES_PER_DAY, 100),
+});
+
+function clientAddress(req) {
+  // x-real-ip ставить сама платформа, відвідувач його підробити не може.
+  return req.headers?.["x-real-ip"] || req.socket?.remoteAddress || "?";
+}
+
 class HttpError extends Error {
   constructor(status, message) {
     super(message);
@@ -211,6 +252,16 @@ export default async function handler(req, res) {
   }
 
   try {
+    assertPublicHttpUrl(url); // помилка в адресі не має з'їдати спробу
+    const denied = limit(clientAddress(req));
+    if (denied) {
+      throw new HttpError(
+        429,
+        denied === "hour"
+          ? "You have reached the hourly limit of this demo. Try again in an hour."
+          : "The daily limit of this demo is used up. Try again tomorrow."
+      );
+    }
     const summary = await summarizeUrl(url, process.env.GROQ_API_KEY);
     return res.status(200).json({ summary });
   } catch (err) {

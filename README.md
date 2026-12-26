@@ -46,6 +46,8 @@ there is no second code path for development.
 | Variable | Required | Why |
 |---|---|---|
 | `GROQ_API_KEY` | yes | A [Groq](https://console.groq.com/keys) key: free, ~14 400 requests/day, no card |
+| `SUMMARIES_PER_HOUR` | no | Limit per visitor address, default 10 |
+| `SUMMARIES_PER_DAY` | no | Limit for everyone together, default 100 |
 
 The Node version is pinned in `engines.node` to 22.x. Vercel reads this field and it overrides
 the choice in the project settings, so the build version lives in the repository, not in
@@ -79,8 +81,9 @@ a check it could be asked to knock on `localhost` or an internal subnet, classic
   deterministic, and exactly the part where a mistake is expensive.
 - **No server-side cache.** `localStorage` only helps the same user in the same browser; two
   people with the same link make two requests.
-- **No rate limit.** The endpoint is open, and the Groq quota can be exhausted by outside
-  requests. Enough for a public demo; anything more serious needs a per-IP limit.
+- **The rate limit is approximate.** 10 summaries an hour per address and 100 a day in total, but
+  the counters live in process memory and Vercel may run several copies. It guards against abuse;
+  an exact quota would need shared storage.
 - **Summary quality is not measured.** There is no set of articles with reference summaries,
   so "summarizes well" is an observation, not a result.
 

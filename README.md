@@ -6,6 +6,8 @@ Paste a link to an article and get a summary in three or four sentences. Request
 kept in `localStorage`, so asking for the same address again is answered instantly and without
 calling the model.
 
+**Live:** https://shamarin-ai-summarizer.vercel.app
+
 ![Demo: an article link and the generated summary](docs/demo.gif)
 
 ---

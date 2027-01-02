@@ -47,9 +47,13 @@ there is no second code path for development.
 
 | Variable | Required | Why |
 |---|---|---|
-| `GROQ_API_KEY` | yes | A [Groq](https://console.groq.com/keys) key: free, ~14 400 requests/day, no card |
+| `GROQ_API_KEY` | yes¹ | A [Groq](https://console.groq.com/keys) key: free tier, no card ([limits](https://console.groq.com/docs/rate-limits)) |
+| `GEMINI_API_KEY`, `OPENAI_API_KEY`, `XAI_API_KEY` | no | Backup providers, tried in turn if Groq fails |
 | `SUMMARIES_PER_HOUR` | no | Limit per visitor address, default 10 |
 | `SUMMARIES_PER_DAY` | no | Limit for everyone together, default 100 |
+
+¹ On Vercel a key of any provider in the chain is enough. The local dev server passes only
+`GROQ_API_KEY` from `.env` to the function.
 
 The Node version is pinned in `engines.node` to 22.x. Vercel reads this field and it overrides
 the choice in the project settings, so the build version lives in the repository, not in
@@ -79,7 +83,8 @@ a check it could be asked to knock on `localhost` or an internal subnet, classic
 
 ## Limits
 
-- **No tests.** The most useful ones would cover `assertPublicHttpUrl()`: it is pure,
+- **Few tests.** `npm test` covers the rate limits. The next useful ones would cover
+  `assertPublicHttpUrl()`: it is pure,
   deterministic, and exactly the part where a mistake is expensive.
 - **No server-side cache.** `localStorage` only helps the same user in the same browser; two
   people with the same link make two requests.
@@ -99,6 +104,7 @@ src/services/article.js RTK Query: one POST to /api/summarize
 src/components/Demo.jsx Form, history in localStorage, loading and error states
 src/components/Hero.jsx Header
 vite.config.js          Plugin that mounts the function in the dev server
+test/limit.test.js      Tests of the rate limits
 docs/demo.gif           Recording
 ```
 
